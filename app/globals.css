@@ -1,26 +1,23 @@
-@import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+* { box-sizing: border-box; }
+body { margin:0; font: 16px/1.5 "Segoe UI",system-ui,sans-serif; color:#202b35; }
+button,input { font:inherit; }
+.lobby { min-height:100dvh; display:flex; justify-content:center; align-items:center; gap:clamp(2rem,9vw,9rem); padding:2rem; background-color:#fcfaf4; background-image:radial-gradient(#d1cbbb 1px,transparent 1px); background-size:20px 20px; }
+.join-card { width:min(100%,25rem); }
+.brand,.board-header strong { font-weight:750; letter-spacing:-.035em; }
+.brand span { color:#006950; }
+.join-card h1 { font-size:clamp(3.4rem,7vw,6rem); line-height:.95; letter-spacing:-.08em; margin:2rem 0 1rem; }
+.join-card p { color:#46565b; }
+.join-card form { display:grid; gap:.6rem; margin-top:2rem; }
+.join-card input,.join-card button,.board-header button { padding:.65rem 1rem; border-radius:.6rem; border:1px solid #a4afa7; }
+.join-card button,.board-header button { background:#075c49; color:white; cursor:pointer; }
+.sketch { transform:rotate(5deg); display:grid; justify-items:center; }
+.sketch-node { font:italic 2.5rem Georgia,serif; border:2px solid #304b40; padding:1rem 3rem; border-radius:1.3rem .6rem 1rem .7rem; box-shadow:5px 6px #304b40; background:#ffe9a6; }
+.sketch .second { background:#d3ebdc; margin-left:4rem; } .sketch .last { background:#dedafa; }
+.sketch i { height:2rem; width:2px; background:#304b40; }
+.board-shell { height:100dvh; display:flex; flex-direction:column; }
+.board-header { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; background:#f7f7ee; padding:.55rem 1rem; border-bottom:1px solid #d3dacc; }
+.board-header .members { flex:1; color:#40514b; overflow-wrap:anywhere; }
+.board-header button { font-size:.875rem; }
+.editor { flex:1; min-height:0; }
+.loading { padding:2rem; }
+@media(max-width:42rem){.sketch{display:none}.board-header{font-size:.85rem;gap:.4rem}.lobby{padding:1.4rem}}

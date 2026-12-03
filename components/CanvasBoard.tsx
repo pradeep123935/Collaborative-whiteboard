@@ -1,63 +1,76 @@
 "use client";
+import { useEffect, useState } from "react";
+import { CaptureUpdateAction, Excalidraw, reconcileElements } from "@excalidraw/excalidraw";
+import type { ExcalidrawImperativeAPI, BinaryFiles } from "@excalidraw/excalidraw/types";
+import type { RemoteExcalidrawElement } from "@excalidraw/excalidraw/data/reconcile";
+import "@excalidraw/excalidraw/index.css";
 
-import { useEffect } from "react";
-import { useCanvasTransform } from "@/hooks/useCanvasTransform";
-import { useCanvasDrawing } from "@/hooks/useCanvasDrawing";
-import { drawGrid, drawShape, applyTransform } from "@/lib/drawing";
+type Snapshot = { revision:number; members:string[]; scene:null | {elements:RemoteExcalidrawElement[];files:BinaryFiles} };
+const stamp = (e:{version:number;versionNonce:number}) => e.version + "/" + e.versionNonce;
 
-export default function CanvasBoard() {
-  const { canvasRef, transform } = useCanvasTransform();
-  const { shapes, temp, handlers } = useCanvasDrawing(transform);
+export default function CanvasBoard({room,name}:{room:string;name:string}) {
+  const [api,setApi] = useState<ExcalidrawImperativeAPI>();
+  const [status,setStatus] = useState("Connecting…");
+  const [members,setMembers] = useState<string[]>([]);
+  const [invite,setInvite] = useState(false);
+  const [url,setUrl] = useState("");
 
-  useEffect(() => {
-    const canvas = canvasRef.current!;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d")!;
-    if (!ctx) return;
-
-    function resize() {
-      const rect = canvas.parentElement?.getBoundingClientRect() || canvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      canvas.style.width = `${rect.width}px`;
-      canvas.style.height = `${rect.height}px`;
+  useEffect(()=>{
+    if (!api) return;
+    const client=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
+    const known = new Map<string,string>();
+    const knownFiles = new Set<string>();
+    const abort = new AbortController();
+    let revision=-1;
+    let timer: ReturnType<typeof setTimeout>;
+    let loaded=false;
+    async function sync() {
+      if (!api || abort.signal.aborted) return;
+      const elements=api.getSceneElementsIncludingDeleted().filter(e=>known.get(e.id)!==stamp(e));
+      const files=Object.values(api.getFiles()).filter(f=>!knownFiles.has(f.id));
+      try {
+        if (elements.length || files.length) setStatus("Saving…");
+        const res=await fetch("/api/rooms/"+room,{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({name,client,revision,elements,files}),signal:abort.signal});
+        if (!res.ok) throw new Error((await res.json()).message || "Could not save");
+        const data:Snapshot=await res.json();
+        if (abort.signal.aborted) return;
+        if (data.scene) {
+          const incoming = data.scene.elements;
+          const merged = reconcileElements(api.getSceneElementsIncludingDeleted(), incoming, api.getAppState());
+          const newFiles=Object.values(data.scene.files).filter(f=>!api.getFiles()[f.id]);
+          if(newFiles.length) api.addFiles(newFiles);
+          api.updateScene({elements:merged,captureUpdate:CaptureUpdateAction.NEVER});
+          for(const item of incoming) known.set(item.id,stamp(item));
+          Object.keys(data.scene.files).forEach(id=>knownFiles.add(id));
+          if (!loaded && merged.some(e=>!e.isDeleted)) api.scrollToContent(merged.filter(e=>!e.isDeleted),{fitToContent:true});
+        }
+        loaded=true;
+        revision=data.revision;
+        setMembers(data.members);
+        setStatus("Connected");
+      } catch(error) {
+        if(!abort.signal.aborted) setStatus(error instanceof Error && error.message !== "Failed to fetch" ? error.message : "Offline · retrying");
+      } finally {
+        if(!abort.signal.aborted) timer=setTimeout(sync,650);
+      }
     }
-
-    resize();
-    window.addEventListener("resize", resize);
-
-    function render() {
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.restore();
-
-      drawGrid(ctx, transform, canvas);
-      applyTransform(ctx, transform);
-
-      shapes.current.forEach((s) => drawShape(ctx, s));
-      if (temp.current) drawShape(ctx, temp.current);
-
-      requestAnimationFrame(render);
+    function beforeUnload(event:BeforeUnloadEvent) {
+      if(api?.getSceneElementsIncludingDeleted().some(e=>known.get(e.id)!==stamp(e))) event.preventDefault();
     }
+    window.addEventListener("beforeunload",beforeUnload);
+    void sync();
+    return ()=>{abort.abort();clearTimeout(timer);window.removeEventListener("beforeunload",beforeUnload);};
+  },[api,room,name]);
 
-    const animationId = requestAnimationFrame(render);
-
-    return () => {
-      window.removeEventListener("resize", resize);
-      cancelAnimationFrame(animationId);
-    };
-  }, [transform, canvasRef]);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      className="w-full h-full bg-white"
-      style={{ touchAction: "none", display: "block" }}
-      {...handlers}
-    />
-  );
+  return <main className="board-shell"><header className="board-header">
+    <strong>▧ Paperroom</strong>
+    <span className="members" title={members.join(", ")}>{members.length ? members.join(" · ") : name}</span>
+    <small role="status">{status}</small>
+    <button onClick={()=>{setUrl(location.href);setInvite(!invite);}}>Invite people</button>
+  </header>
+  {invite && <div className="board-header"><label htmlFor="room-link">Share this room link</label>
+    <input id="room-link" readOnly value={url} onFocus={e=>e.target.select()} style={{flex:1,minWidth:0}}/>
+    <button onClick={async()=>{try{await navigator.clipboard.writeText(url);setInvite(false);}catch{document.querySelector<HTMLInputElement>("#room-link")?.select();}}}>Copy link</button></div>}
+  <div className="editor"><Excalidraw excalidrawAPI={setApi} name="Paperroom" initialData={{appState:{viewBackgroundColor:"#fffefb"}}}/></div></main>;
 }

@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Paperroom collaborative whiteboard
 
-## Getting Started
+Draw together in a shareable room. Each participant enters a display name. Anyone who has the room link can view and edit its contents.
 
-First, run the development server:
+## Run locally
 
-```bash
+Use Node.js 22 or newer. Run these commands from the repository root.
+
+```sh
+npm ci --legacy-peer-deps
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000, enter your name, and choose **Join whiteboard**. Open **Invite people**, copy the link, and paste it into a second browser window. Join under another name. Both names appear in the header. To test across devices, start with `npm run dev -- --hostname 0.0.0.0` and open the host computer’s LAN address on both devices. Use HTTPS when hosting beyond localhost.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Edit a board
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Use the shape toolbar to create rectangles, diamonds, ellipses, text, arrows, lines, and freehand strokes. Drag arrows between shapes for connected diagrams.
+- Select a shape to change its stroke, fill, line style, or text. Move and resize using its handles. Shift-select to edit multiple objects together.
+- Use the editor menu to export a scene or image. The hand tool pans the canvas and zoom controls change the view. Use the editor’s shortcut help for platform-specific keys.
+- Image uploads support PNG, JPEG, GIF, and WebP. A single sync request is limited to 12 MB and a saved room to 24 MB.
+- Wait for changes to reach the other participant before closing the last tab. Reopen the same room link to continue working.
 
-## Learn More
+## Architecture and deployment
 
-To learn more about Next.js, take a look at the following resources:
+Next.js App Router serves the join screen and the room endpoint. React mounts the Excalidraw editor in the browser. Clients send changed elements and new image files to `POST /api/rooms/[room]` about every 650 ms. The server merges each element by version, resolving equal versions by nonce. Deletion markers travel with the scene. Changes to different objects survive concurrent edits. For competing changes to the same object, a single version wins.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The server returns a snapshot when the revision changes and a participant list on each sync. Disconnected names expire after 15 seconds. Edits temporarily held in an open tab retry on reconnect. Display names are labels, and possession of the room URL grants edit access.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```sh
+npm run build
+npm start
+```
 
-## Deploy on Vercel
+Run one Node server process with a writable persistent disk. Rooms are saved by atomic rename under `.boards/`; set `BOARD_DATA_DIR` to select another directory. Back up that directory to retain rooms. Multi-instance deployments need shared transactional storage and shared presence. A static-only host such as GitHub Pages cannot run the room API.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Two-person acceptance check
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Join the same room in two windows with different names.
+2. Draw a rectangle in one window and an ellipse in the other. Both should appear in each window.
+3. Add a connector, move a shape, edit text, and delete an object. Verify each change in the other window.
+4. Reload a window, re-enter a name, and verify the saved drawing. Open the homepage separately to create an independent room.
+
+
+With the app running, execute `node --test tests/rooms.test.mjs` to check concurrent edits, stale updates, presence, and room isolation. Set `BOARD_TEST_URL` to test a different port.
