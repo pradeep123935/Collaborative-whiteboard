@@ -2,6 +2,20 @@
 
 Draw together in a shareable room. Participants sign up with first name, last name, email, and password. Signed-in participants can open a shared room link.
 
+## Screenshots
+
+### Log in
+
+![Paperroom login screen with email and password fields](docs/screenshots/login.jpg)
+
+### Sign up
+
+![Paperroom signup screen with first name, last name, email, and password fields](docs/screenshots/signup.jpg)
+
+### Shared whiteboard
+
+![Paperroom canvas with a participant avatar, drawing toolbar, and a Draft, Check, Publish flowchart](docs/screenshots/whiteboard.jpg)
+
 ## Run locally
 
 Use Node.js 24 or newer. Run these commands from the repository root.
