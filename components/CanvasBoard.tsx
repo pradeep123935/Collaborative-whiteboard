@@ -5,13 +5,14 @@ import type { ExcalidrawImperativeAPI, BinaryFiles } from "@excalidraw/excalidra
 import type { RemoteExcalidrawElement } from "@excalidraw/excalidraw/data/reconcile";
 import "@excalidraw/excalidraw/index.css";
 
-type Snapshot = { revision:number; members:string[]; scene:null | {elements:RemoteExcalidrawElement[];files:BinaryFiles} };
+type Avatar = {id:string;name:string;initials:string;hue:number};
+type Snapshot = { revision:number; members:Avatar[]; scene:null | {elements:RemoteExcalidrawElement[];files:BinaryFiles} };
 const stamp = (e:{version:number;versionNonce:number}) => e.version + "/" + e.versionNonce;
 
-export default function CanvasBoard({room,name}:{room:string;name:string}) {
+export default function CanvasBoard({room,name,onLogout}:{room:string;name:string;onLogout:()=>void}) {
   const [api,setApi] = useState<ExcalidrawImperativeAPI>();
   const [status,setStatus] = useState("Connecting…");
-  const [members,setMembers] = useState<string[]>([]);
+  const [members,setMembers] = useState<Avatar[]>([]);
   const [invite,setInvite] = useState(false);
   const [url,setUrl] = useState("");
 
@@ -31,7 +32,8 @@ export default function CanvasBoard({room,name}:{room:string;name:string}) {
       try {
         if (elements.length || files.length) setStatus("Saving…");
         const res=await fetch("/api/rooms/"+room,{method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({name,client,revision,elements,files}),signal:abort.signal});
+          body:JSON.stringify({client,revision,elements,files}),signal:abort.signal});
+        if (res.status===401) {setStatus("Session expired · log in again"); return;}
         if (!res.ok) throw new Error((await res.json()).message || "Could not save");
         const data:Snapshot=await res.json();
         if (abort.signal.aborted) return;
@@ -65,9 +67,10 @@ export default function CanvasBoard({room,name}:{room:string;name:string}) {
 
   return <main className="board-shell"><header className="board-header">
     <strong>▧ Paperroom</strong>
-    <span className="members" title={members.join(", ")}>{members.length ? members.join(" · ") : name}</span>
+    <div className="members avatars" aria-label="Participants">{members.map(m=><span key={m.id} className="avatar" title={m.name} aria-label={m.name} role="img" style={{backgroundColor:"hsl("+m.hue+" 65% 30%)"}}>{m.initials}</span>)}</div>
     <small role="status">{status}</small>
     <button onClick={()=>{setUrl(location.href);setInvite(!invite);}}>Invite people</button>
+    <button onClick={onLogout}>Log out</button>
   </header>
   {invite && <div className="board-header"><label htmlFor="room-link">Share this room link</label>
     <input id="room-link" readOnly value={url} onFocus={e=>e.target.select()} style={{flex:1,minWidth:0}}/>

@@ -21,3 +21,7 @@ button,input { font:inherit; }
 .editor { flex:1; min-height:0; }
 .loading { padding:2rem; }
 @media(max-width:42rem){.sketch{display:none}.board-header{font-size:.85rem;gap:.4rem}.lobby{padding:1.4rem}}
+.join-card label input { display:block; width:100%; margin-top:.25rem; }
+.join-card button.switch-auth { background:transparent; color:#075c49; border-color:transparent; }
+.avatars { display:flex; flex-wrap:wrap; gap:.3rem; }
+.avatar { display:inline-grid; place-items:center; width:2.2rem; height:2.2rem; border-radius:50%; color:white; font-weight:700; font-size:.86rem; }
