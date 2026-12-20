@@ -51,3 +51,22 @@ test("room links and account identity come from the server contract", async () =
   const { user } = await response.json();
   assert.deepEqual(Object.keys(user).sort(), ["firstName", "id", "lastName"]);
 });
+
+test("browser origin must match the requested scheme, host and port", async () => {
+  const cookie = await account(origin);
+  const room = id();
+  const base = new URL(origin);
+  const otherScheme = base.protocol === "http:" ? "https:" : "http:";
+  for (const source of ["https://other.example", base.protocol + "//" + base.hostname + (base.port === "9001" ? ":9002" : ":9001"), otherScheme + "//" + base.host, "null"]) {
+    for (const path of ["/api/auth", "/api/rooms/" + room]) {
+      const response = await fetch(origin + path, {
+        method: "POST",
+        headers: { Origin: source, Cookie: cookie, "Content-Type": "application/json" },
+        body: JSON.stringify(path === "/api/auth" ? { action: "logout" } :
+          { client: "tab", revision: -1, elements: [shape], files: [] }),
+      });
+      assert.equal(response.status, 403);
+    }
+  }
+  assert.equal((await sync(origin, cookie, room)).revision, 0);
+});

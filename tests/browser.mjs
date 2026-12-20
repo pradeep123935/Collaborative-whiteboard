@@ -7,8 +7,8 @@ async function join(browser, url, name) {
   const page = await context.newPage();
   page.on("pageerror", error => console.error("Page error:", error.message));
   page.on("response", res => {
-    if (res.status() >= 400 && res.url().startsWith(url.split("?")[0])) {
-      console.error("HTTP", res.status(), new URL(res.url()).pathname);
+    if (res.status() >= 400 && res.status() !== 401 && new URL(res.url()).origin === new URL(url).origin) {
+      console.error("HTTP", res.status(), new URL(res.url()).pathname.replace(/rooms\/.*/, "rooms/[room]"));
     }
   });
   page.setDefaultTimeout(20000);
@@ -32,6 +32,7 @@ async function join(browser, url, name) {
 }
 
 export async function browserCheck(origin) {
+  console.log("Chrome collaboration check", origin);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const alex = await join(browser, origin, "Alex");

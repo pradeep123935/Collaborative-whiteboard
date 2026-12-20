@@ -41,7 +41,7 @@ Use one Node process per data directory. The synchronous merge and rename protec
 - `BOARD_DATA_DIR` defaults to `.boards` under the project root. Keep it private and on persistent storage.
 - Room JSON files contain drawings and embedded images. SQLite holds accounts, sessions and signing material. Stop the server before copying the complete directory for a consistent offline backup. Restore into a private directory and start one server pointing to it.
 - Presence lives in memory. A subsequent sync clears participants last seen more than 15 seconds ago. Multiple tabs for the same account share one presence entry.
-- Behind a TLS proxy set `BOARD_SECURE_COOKIE=true` and preserve the external origin. Verify sign-up and a room update from the actual public URL.
+- Behind a TLS proxy set `BOARD_SECURE_COOKIE=true` and preserve the external Host header and scheme. Verify sign-up and a room update from the actual public URL.
 - Before adding replicas, move conflict resolution into a transactional store and coordinate presence across instances.
 
 ## Troubleshooting

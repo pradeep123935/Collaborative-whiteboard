@@ -1,3 +1,4 @@
+import { sameOrigin } from "@/lib/origin";
 import { authenticate, issue, logout, register, session } from "@/lib/auth";
 export const runtime="nodejs";
 const reply=(data:object,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
@@ -5,7 +6,7 @@ export async function GET() {return reply({user:(await session())?.user || null}
 const attempts=new Map<string,{count:number;until:number}>();
 export async function POST(req:Request) {
   const url=new URL(req.url);
-  if(req.headers.get("origin") && req.headers.get("origin")!==url.origin) return reply({message:"Invalid origin"},403);
+  if(!sameOrigin(req)) return reply({message:"Invalid origin"},403);
   if(!req.headers.get("content-type")?.startsWith("application/json")) return reply({message:"JSON required"},415);
   const body=await req.json().catch(()=>null);
   if(body?.action==="logout"){await logout();return reply({ok:true});}

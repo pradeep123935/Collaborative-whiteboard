@@ -9,7 +9,7 @@ npm run build
 npm test
 ```
 
-The test runner starts the production Next.js server on a loopback port with an isolated `BOARD_DATA_DIR`. It waits for the auth endpoint, runs the API tests, restarts the server against the same data and runs a browser scenario. A failing assertion, unexpected exit or startup timeout fails the run. Temporary data is removed when the runner exits normally or handles an error.
+The test runner starts the production Next.js server on a loopback port with an isolated `BOARD_DATA_DIR`. It waits for the auth endpoint, runs the API tests, restarts the server against the same data and runs a browser scenario on both 127.0.0.1 and localhost. A failing assertion, unexpected exit or startup timeout fails the run. Temporary data is removed when the runner exits normally or handles an error.
 
 ## Coverage
 
@@ -18,6 +18,7 @@ The test runner starts the production Next.js server on a loopback port with an 
 | Concurrent writers, deletion and stale retries | A saved edit disappeared or a deleted shape was resurrected |
 | Equal versions, repeated updates and empty polls | The selected winner, revision or snapshot contract changed |
 | Image uploads and rejected requests | File deduplication or batch validation changed |
+| Origin checks | Browser writes from another scheme, host or port reached the room or logout handler |
 | Session and room boundaries | An account, logout or independent room behaved unexpectedly |
 | Restart | A previously saved scene or sign-in did not survive a process restart |
 | Two Chrome contexts | The join screen, invite link, presence, drawing sync or reconnect flow regressed |
