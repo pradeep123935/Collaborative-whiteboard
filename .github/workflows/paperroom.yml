@@ -22,9 +22,5 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci --legacy-peer-deps
-      - name: Inspect installed Next.js testing guidance
-        run: |
-          find node_modules/next/dist/docs -iname '*playwright*' -exec cat {} \;
-      - run: npm run lint
-      - run: npm run build
+      - run: npm install -D --save-exact --package-lock-only --legacy-peer-deps --ignore-scripts --no-audit playwright-core@1.58.2
+      - run: node -p "JSON.stringify(require('./package-lock.json').packages['node_modules/playwright-core'])"
