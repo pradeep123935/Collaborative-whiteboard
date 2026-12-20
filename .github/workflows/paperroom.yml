@@ -22,5 +22,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm install -D --save-exact --package-lock-only --legacy-peer-deps --ignore-scripts --no-audit playwright-core@1.58.2
-      - run: node -p "JSON.stringify(require('./package-lock.json').packages['node_modules/playwright-core'])"
+      - run: npm ci --legacy-peer-deps --no-audit
+      - run: npm run lint
+      - run: npm run build
+      - name: API, restart and two-browser collaboration tests
+        run: npm test
