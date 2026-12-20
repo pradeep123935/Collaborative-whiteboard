@@ -2,6 +2,10 @@
 
 Draw together in a shareable room. Participants sign up with first name, last name, email, and password. Signed-in participants can open a shared room link.
 
+[![Paperroom CI](https://github.com/pradeep123935/Collaborative-whiteboard/actions/workflows/paperroom.yml/badge.svg?branch=master)](https://github.com/pradeep123935/Collaborative-whiteboard/actions/workflows/paperroom.yml)
+
+[How collaboration works](docs/collaboration.md) · [Testing and CI](docs/testing.md)
+
 ## Screenshots
 
 ### Log in
@@ -48,12 +52,21 @@ npm start
 
 Run one Node server process with a writable persistent disk. Rooms are saved by atomic rename under `.boards/`; set `BOARD_DATA_DIR` to select another directory. Back up that directory to retain rooms. Multi-instance deployments need shared transactional storage and shared presence. A static-only host such as GitHub Pages cannot run the room API.
 
+## Automated checks
+
+With Node.js 24 and Google Chrome installed, run the following after installing dependencies.
+
+```sh
+npm run lint
+npm run build
+npm test
+```
+
+GitHub Actions runs these checks on pushes and pull requests. The tests start a private production server, verify room behavior and restart persistence, then open two independent Chrome sessions. See the [test guide](docs/testing.md) for coverage and troubleshooting.
+
 ## Two-person acceptance check
 
 1. Join the same room using separate browser profiles and two accounts. Try matching initials to verify their avatar colors differ.
 2. Draw a rectangle in one window and an ellipse in the other. Both should appear in each window.
 3. Add a connector, move a shape, edit text, and delete an object. Verify each change in the other window.
 4. Reload a window, sign in if prompted, and verify the saved drawing. Open the homepage separately to create an independent room.
-
-
-With the app running, execute `node --test tests/rooms.test.mjs` to check concurrent edits, stale updates, presence, and room isolation. Set `BOARD_TEST_URL` to test a different port.

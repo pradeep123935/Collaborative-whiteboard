@@ -1,3 +1,4 @@
+import { sameOrigin } from "@/lib/origin";
 import { session } from "@/lib/auth";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,7 +32,7 @@ export async function POST(request:Request, context:{params:Promise<{room:string
   const {user}=current;
   const {room} = await context.params;
   if (!/^[a-f0-9]{32}$/.test(room)) return fail("Invalid room link",400);
-  if (request.headers.get("origin") && new URL(request.headers.get("origin")!).host !== new URL(request.url).host) return fail("Origin mismatch",403);
+  if (!sameOrigin(request)) return fail("Origin mismatch",403);
   const raw = await request.text();
   if (Buffer.byteLength(raw) > 12_000_000) return fail("Update exceeds 12 MB",413);
   let body;

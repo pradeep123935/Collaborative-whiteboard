@@ -33,7 +33,12 @@ export default function CanvasBoard({room,name,onLogout}:{room:string;name:strin
         if (elements.length || files.length) setStatus("Saving…");
         const res=await fetch("/api/rooms/"+room,{method:"POST",headers:{"Content-Type":"application/json"},
           body:JSON.stringify({client,revision,elements,files}),signal:abort.signal});
-        if (res.status===401) {setStatus("Session expired · log in again"); return;}
+        if (res.status===401) {
+          // A revoked or expired session cannot recover by retrying the same cookie.
+          setStatus("Session expired · log in again");
+          abort.abort();
+          return;
+        }
         if (!res.ok) throw new Error((await res.json()).message || "Could not save");
         const data:Snapshot=await res.json();
         if (abort.signal.aborted) return;
