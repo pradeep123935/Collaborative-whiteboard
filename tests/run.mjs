@@ -56,7 +56,7 @@ try {
   assert.deepEqual(reopened.scene, saved.scene);
   assert.equal(reopened.revision, saved.revision);
   console.log("PASS session and scene survive a production server restart");
-  await browserCheck(origin);
+  await browserCheck("http://localhost:" + port);
 } finally {
   await stop();
   await rm(dir, { recursive: true, force: true, maxRetries: 3 });
