@@ -5,6 +5,12 @@ import { id } from "./support.mjs";
 async function join(browser, url, name) {
   const context = await browser.newContext({ viewport: { width: 1360, height: 850 } });
   const page = await context.newPage();
+  page.on("pageerror", error => console.error("Page error:", error.message));
+  page.on("response", res => {
+    if (res.status() >= 400 && res.url().startsWith(url.split("?")[0])) {
+      console.error("HTTP", res.status(), new URL(res.url()).pathname);
+    }
+  });
   page.setDefaultTimeout(20000);
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "New here? Sign up" }).click();
@@ -12,8 +18,16 @@ async function join(browser, url, name) {
   await page.getByLabel("Last name").fill("Lee");
   await page.getByLabel("Email").fill(id() + "@example.test");
   await page.getByLabel("Password").fill(id());
+  const signup = page.waitForResponse(res => res.url().endsWith("/api/auth") && res.request().method() === "POST");
   await page.getByRole("button", { name: "Create account and join" }).click();
-  await page.locator(".board-header small", { hasText: "Connected" }).waitFor();
+  const response = await signup;
+  assert.equal(response.status(), 201, "Browser signup should create the account");
+  try {
+    await page.locator(".board-header small", { hasText: "Connected" }).waitFor();
+  } catch (error) {
+    console.error("Board status:", await page.locator(".board-header small, [role=alert]").allTextContents());
+    throw error;
+  }
   return page;
 }
 
