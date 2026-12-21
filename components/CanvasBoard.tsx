@@ -1,4 +1,5 @@
 "use client";
+import { liveTransport } from "./live";
 import { useEffect, useState } from "react";
 import { CaptureUpdateAction, Excalidraw, reconcileElements } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI, BinaryFiles } from "@excalidraw/excalidraw/types";
@@ -6,7 +7,7 @@ import type { RemoteExcalidrawElement } from "@excalidraw/excalidraw/data/reconc
 import "@excalidraw/excalidraw/index.css";
 
 type Avatar = {id:string;name:string;initials:string;hue:number};
-type Snapshot = { revision:number; members:Avatar[]; scene:null | {elements:RemoteExcalidrawElement[];files:BinaryFiles} };
+type Snapshot = { live:boolean; presenceUnavailable?:boolean; revision:number; members:Avatar[]; scene:null | {elements:RemoteExcalidrawElement[];files:BinaryFiles} };
 const stamp = (e:{version:number;versionNonce:number}) => e.version + "/" + e.versionNonce;
 
 export default function CanvasBoard({room,name,onLogout}:{room:string;name:string;onLogout:()=>void}) {
@@ -25,14 +26,32 @@ export default function CanvasBoard({room,name,onLogout}:{room:string;name:strin
     let revision=-1;
     let timer: ReturnType<typeof setTimeout>;
     let loaded=false;
+    let busy=false;
+    let dirty=false;
+    let scheduled=false;
+    function wake() {
+      if (abort.signal.aborted) return;
+      if (busy) { dirty=true; return; }
+      if (scheduled) return;
+      clearTimeout(timer);
+      scheduled=true;
+      timer=setTimeout(sync,60);
+    }
+    const transport=liveTransport(room,wake,abort.signal);
+    const unsubscribe=api.onChange((elements, _state, files) => {
+      if (transport.ready() && (elements.some(e=>known.get(e.id)!==stamp(e)) ||
+          Object.keys(files).some(id=>!knownFiles.has(id)))) wake();
+    });
     async function sync() {
       if (!api || abort.signal.aborted) return;
+      scheduled=false;
+      busy=true;
+      dirty=false;
       const elements=api.getSceneElementsIncludingDeleted().filter(e=>known.get(e.id)!==stamp(e));
       const files=Object.values(api.getFiles()).filter(f=>!knownFiles.has(f.id));
       try {
         if (elements.length || files.length) setStatus("Saving…");
-        const res=await fetch("/api/rooms/"+room,{method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({client,revision,elements,files}),signal:abort.signal});
+        const res=await transport.send(JSON.stringify({client,revision,elements,files}));
         if (res.status===401) {
           // A revoked or expired session cannot recover by retrying the same cookie.
           setStatus("Session expired · log in again");
@@ -42,6 +61,7 @@ export default function CanvasBoard({room,name,onLogout}:{room:string;name:strin
         if (!res.ok) throw new Error((await res.json()).message || "Could not save");
         const data:Snapshot=await res.json();
         if (abort.signal.aborted) return;
+        if (data.live) transport.open();
         if (data.scene) {
           const incoming = data.scene.elements;
           const merged = reconcileElements(api.getSceneElementsIncludingDeleted(), incoming, api.getAppState());
@@ -55,11 +75,15 @@ export default function CanvasBoard({room,name,onLogout}:{room:string;name:strin
         loaded=true;
         revision=data.revision;
         setMembers(data.members);
-        setStatus("Connected");
+        setStatus(data.presenceUnavailable ? "Connected · Presence unavailable" : transport.ready() ? "Connected · Live" : "Connected");
       } catch(error) {
         if(!abort.signal.aborted) setStatus(error instanceof Error && error.message !== "Failed to fetch" ? error.message : "Offline · retrying");
       } finally {
-        if(!abort.signal.aborted) timer=setTimeout(sync,650);
+        busy=false;
+        if (!abort.signal.aborted) {
+          if (dirty) wake();
+          else timer=setTimeout(sync,transport.ready()?5000:650);
+        }
       }
     }
     function beforeUnload(event:BeforeUnloadEvent) {
@@ -67,7 +91,7 @@ export default function CanvasBoard({room,name,onLogout}:{room:string;name:strin
     }
     window.addEventListener("beforeunload",beforeUnload);
     void sync();
-    return ()=>{abort.abort();clearTimeout(timer);window.removeEventListener("beforeunload",beforeUnload);};
+    return ()=>{unsubscribe();abort.abort();clearTimeout(timer);window.removeEventListener("beforeunload",beforeUnload);};
   },[api,room,name]);
 
   return <main className="board-shell"><header className="board-header">

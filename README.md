@@ -41,6 +41,15 @@ Open http://localhost:3000, choose **New here? Sign up**, and create an account.
 
 ## Architecture and deployment
 
+| Mode | Transport | Durable data | Presence |
+| --- | --- | --- | --- |
+| `npm start` or `npm run dev` | HTTP polling | SQLite and room JSON on one host | Process memory |
+| `npm run start:cluster` | WebSocket edits and notifications with HTTP fallback | PostgreSQL, shared across instances | Redis |
+
+[Run a two-instance demo](docs/cluster.md) with Docker Compose and Node.js 24. Cluster mode uses a separate data store. Switching modes does not migrate existing accounts or drawings.
+
+### Local mode
+
 Next.js App Router serves the join screen and the room endpoint. React mounts the Excalidraw editor in the browser. Clients send changed elements and new image files to `POST /api/rooms/[room]` about every 650 ms. The server merges each element by version, resolving equal versions by nonce. Deletion markers travel with the scene. Changes to different objects survive concurrent edits. For competing changes to the same object, a single version wins.
 
 The server returns a snapshot when the revision changes and a participant list on each sync. Disconnected names expire after 15 seconds. Edits temporarily held in an open tab retry on reconnect. Every room read and write verifies an HS256 JWT in an HTTP-only, SameSite cookie and checks its server-side session. Sessions expire after 24 hours. Logging out revokes that session. Passwords use salted scrypt hashes. The signing key, accounts, and sessions are stored in accounts.sqlite under the private data directory. Use HTTPS and set BOARD_SECURE_COOKIE=true behind a TLS proxy. Treat backups as sensitive. Signed-in users with the invite link can edit.
@@ -50,7 +59,7 @@ npm run build
 npm start
 ```
 
-Run one Node server process with a writable persistent disk. Rooms are saved by atomic rename under `.boards/`; set `BOARD_DATA_DIR` to select another directory. Back up that directory to retain rooms. Multi-instance deployments need shared transactional storage and shared presence. A static-only host such as GitHub Pages cannot run the room API.
+Run one Node server process with a writable persistent disk. Rooms are saved by atomic rename under `.boards/`; set `BOARD_DATA_DIR` to select another directory. Back up that directory to retain rooms. For multiple instances use cluster mode with a common PostgreSQL database and Redis service. A static-only host such as GitHub Pages cannot run the room API.
 
 ## Automated checks
 
@@ -62,7 +71,7 @@ npm run build
 npm test
 ```
 
-GitHub Actions runs these checks on pushes and pull requests. The tests start a private production server, verify room behavior and restart persistence, then open two independent Chrome sessions. See the [test guide](docs/testing.md) for coverage and troubleshooting.
+GitHub Actions also runs a two-instance cluster test against PostgreSQL and Redis. It runs the checks on pushes and pull requests. The tests start a private production server, verify room behavior and restart persistence, then open two independent Chrome sessions. See the [test guide](docs/testing.md) for coverage and troubleshooting.
 
 ## Two-person acceptance check
 

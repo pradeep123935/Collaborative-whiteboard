@@ -27,3 +27,12 @@ jobs:
       - run: npm run build
       - name: API, restart and two-browser collaboration tests
         run: npm test
+      - name: Start isolated PostgreSQL and Redis
+        run: docker compose up -d --wait
+      - name: Verify cross-instance collaboration
+        env:
+          BOARD_DATABASE_URL: postgres://paperroom:paperroom_dev@127.0.0.1:55433/paperroom
+          BOARD_REDIS_URL: redis://127.0.0.1:56379
+        run: npm run test:cluster
+      - if: always()
+        run: docker compose down -v
