@@ -1,3 +1,4 @@
+import { attempt, distributed } from "@/lib/cluster.mjs";
 import { sameOrigin } from "@/lib/origin";
 import { authenticate, issue, logout, register, session } from "@/lib/auth";
 export const runtime="nodejs";
@@ -13,11 +14,15 @@ export async function POST(req:Request) {
   const email=typeof body?.email==="string"?body.email.trim().toLowerCase():"";
   const password=body?.password;
   if (!["signup","login"].includes(body?.action) || !/^\S+@\S+\.\S+$/.test(email) || email.length>254 || typeof password!=="string" || !password.length || password.length>256) return reply({message:"Enter a valid email and password."},400);
+  if (distributed()) {
+    if (Number(await attempt(email)) > 12) return reply({message:"Too many attempts. Try again in ten minutes."},429);
+  } else {
   const now=Date.now();
   for(const [key,value] of attempts) if(value.until<=now) attempts.delete(key);
   const counter=attempts.get(email) || {count:0,until:now+600000};
   if(counter.count>=12) return reply({message:"Too many attempts. Try again in ten minutes."},429);
   counter.count++; attempts.set(email,counter);
+  }
   let user;
   if(body.action==="signup"){
     const firstName=typeof body.firstName==="string"?body.firstName.trim():"";
@@ -29,7 +34,8 @@ export async function POST(req:Request) {
     user=await authenticate(email,password);
     if(!user) return reply({message:"Email or password is incorrect."},401);
   }
-  attempts.delete(email);
+  if (distributed()) await attempt(email,true);
+  else attempts.delete(email);
   await issue(user,url.protocol==="https:" || process.env.BOARD_SECURE_COOKIE==="true");
   return reply({user},body.action==="signup"?201:200);
 }

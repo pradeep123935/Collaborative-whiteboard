@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { id } from "./support.mjs";
 
-async function join(browser, url, name) {
+async function join(browser, url, name, frames) {
   const context = await browser.newContext({ viewport: { width: 1360, height: 850 } });
   const page = await context.newPage();
   page.on("pageerror", error => console.error("Page error:", error.message));
@@ -10,6 +10,9 @@ async function join(browser, url, name) {
     if (res.status() >= 400 && res.status() !== 401 && new URL(res.url()).origin === new URL(url).origin) {
       console.error("HTTP", res.status(), new URL(res.url()).pathname.replace(/rooms\/.*/, "rooms/[room]"));
     }
+  });
+  if (frames) page.on("websocket", ws => {
+    ws.on("framereceived", ({payload}) => frames.push(JSON.parse(payload.toString())));
   });
   page.setDefaultTimeout(20000);
   await page.goto(url, { waitUntil: "domcontentloaded" });
@@ -31,7 +34,7 @@ async function join(browser, url, name) {
   return page;
 }
 
-export async function browserCheck(origin) {
+export async function browserCheck(origin, peer) {
   console.log("Chrome collaboration check", origin);
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
@@ -41,7 +44,11 @@ export async function browserCheck(origin) {
     assert.equal(link, alex.url());
     assert.match(new URL(link).searchParams.get("room"), /^[a-f0-9]{32}$/);
     await alex.getByRole("button", { name: "Invite people" }).click();
-    const amy = await join(browser, link, "Amy");
+    const frames = [];
+    const amy = await join(browser, peer ? link.replace(origin,peer) : link, "Amy", peer ? frames : null);
+    if (peer) {
+      for (const page of [alex,amy]) await page.getByText("Connected · Live").waitFor();
+    }
     await amy.getByRole("img", { name: "Alex Lee" }).waitFor();
     await alex.getByRole("img", { name: "Amy Lee" }).waitFor();
     const room = origin + "/api/rooms/" + new URL(link).searchParams.get("room");
@@ -54,7 +61,7 @@ export async function browserCheck(origin) {
     const y = bounds.y + bounds.height / 2;
     await alex.mouse.click(x, y);
     await alex.keyboard.press("r");
-    const delivered = amy.waitForResponse(async res => {
+    const delivered = peer ? null : amy.waitForResponse(async res => {
       if (res.url() !== room || !res.ok()) return false;
       const body = await res.json();
       return body.scene?.elements.some(e => e.type === "rectangle" && e.width > 80 && !e.isDeleted);
@@ -64,6 +71,17 @@ export async function browserCheck(origin) {
     await alex.mouse.move(x + 135, y + 85, { steps: 12 });
     await alex.mouse.up();
     await amy.bringToFront();
+    if (peer) {
+      const deadline = Date.now() + 12000;
+      while (Date.now() < deadline) {
+        if (frames.some(f => f.body?.scene?.elements.some(e => e.type==="rectangle" && e.width>80))) {
+          console.log("PASS real Chrome drawing delivered over WebSocket across replicas");
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve,100));
+      }
+      throw Error("No drawing received over the peer socket");
+    }
     const received = await delivered;
     assert.equal(received.request().method(), "POST");
     console.log("PASS two independent accounts, invite, presence and rectangle delivery");
