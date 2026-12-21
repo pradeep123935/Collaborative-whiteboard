@@ -26,3 +26,9 @@ The test runner starts the production Next.js server on a loopback port with an 
 For a quick API check against a disposable server you already started, run `npm run test:api`. The default URL is `http://localhost:3000`. Set `BOARD_TEST_URL` only for that command. It creates accounts and rooms on the selected server. Never target a production board.
 
 The [Paperroom workflow](../.github/workflows/paperroom.yml) runs on pushes, pull requests and manual dispatch. Open the failed step in the Actions tab for the assertion and server output. Run the same commands locally before retrying. Chrome runs headlessly. The manual exercise in the [README](../README.md#two-person-acceptance-check) covers visual details such as connector placement and text editing.
+
+## Cross-instance tests
+
+Follow the [cluster demo](cluster.md) to install dependencies, build and start a disposable PostgreSQL and Redis pair. Set both database URLs in your test shell. Run `npm run test:cluster` without starting app servers yourself. The test launches two replicas on ports 35101 and 35102, creates synthetic accounts and rooms, and stops the replicas afterward. Use disposable data stores because the fixtures remain there. CI removes only its own Compose volume.
+
+The suite races writes from different instances, checks Redis presence, observes a WebSocket invalidation, retries a deleted shape, revokes a session from the other server and restarts one replica. A Chrome test then draws on one instance and checks the WebSocket snapshot received by the other.

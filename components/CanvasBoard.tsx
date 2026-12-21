@@ -7,7 +7,7 @@ import type { RemoteExcalidrawElement } from "@excalidraw/excalidraw/data/reconc
 import "@excalidraw/excalidraw/index.css";
 
 type Avatar = {id:string;name:string;initials:string;hue:number};
-type Snapshot = { live:boolean; revision:number; members:Avatar[]; scene:null | {elements:RemoteExcalidrawElement[];files:BinaryFiles} };
+type Snapshot = { live:boolean; presenceUnavailable?:boolean; revision:number; members:Avatar[]; scene:null | {elements:RemoteExcalidrawElement[];files:BinaryFiles} };
 const stamp = (e:{version:number;versionNonce:number}) => e.version + "/" + e.versionNonce;
 
 export default function CanvasBoard({room,name,onLogout}:{room:string;name:string;onLogout:()=>void}) {
@@ -75,7 +75,7 @@ export default function CanvasBoard({room,name,onLogout}:{room:string;name:strin
         loaded=true;
         revision=data.revision;
         setMembers(data.members);
-        setStatus(transport.ready() ? "Connected · Live" : "Connected");
+        setStatus(data.presenceUnavailable ? "Connected · Presence unavailable" : transport.ready() ? "Connected · Live" : "Connected");
       } catch(error) {
         if(!abort.signal.aborted) setStatus(error instanceof Error && error.message !== "Failed to fetch" ? error.message : "Offline · retrying");
       } finally {

@@ -17,11 +17,11 @@ export async function POST(req:Request) {
   if (distributed()) {
     if (Number(await attempt(email)) > 12) return reply({message:"Too many attempts. Try again in ten minutes."},429);
   } else {
-  const now=Date.now();
-  for(const [key,value] of attempts) if(value.until<=now) attempts.delete(key);
-  const counter=attempts.get(email) || {count:0,until:now+600000};
-  if(counter.count>=12) return reply({message:"Too many attempts. Try again in ten minutes."},429);
-  counter.count++; attempts.set(email,counter);
+    const now=Date.now();
+    for(const [key,value] of attempts) if(value.until<=now) attempts.delete(key);
+    const counter=attempts.get(email) || {count:0,until:now+600000};
+    if(counter.count>=12) return reply({message:"Too many attempts. Try again in ten minutes."},429);
+    counter.count++; attempts.set(email,counter);
   }
   let user;
   if(body.action==="signup"){

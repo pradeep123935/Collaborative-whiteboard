@@ -72,8 +72,22 @@ try {
   assert.deepEqual(saved.scene.elements.map(x=>x.id).sort(),["box","second"]);
   assert.equal(new Set(saved.members.map(m=>m.hue)).size,2);
   console.log("PASS concurrent transactions, shared identities and Redis presence");
+  for (const [origin,session,expected] of [[b,cookie,403],[a,"",401]]) {
+    const rejected = new WebSocket(a.replace("http:","ws:")+"/live/"+room,
+      {origin,headers:{Cookie:session},handshakeTimeout:5000});
+    const [request,response]=await once(rejected,"unexpected-response",{signal:AbortSignal.timeout(6000)});
+    assert.equal(response.statusCode,expected);
+    response.resume();
+    request.destroy();
+  }
+  console.log("PASS WebSocket origin and session checks");
   const left=await socket(a,cookie,room);
   const right=await socket(b,other,room);
+  const isolated=await socket(b,other,id());
+  let unrelatedChanges=0;
+  isolated.on("message", raw => {
+    if (JSON.parse(raw.toString()).changed) unrelatedChanges++;
+  });
   const notice=wait(right,f=>f.changed);
   const ack=wait(left,f=>f.status===200);
   send(left,[{...shape,version:2,isDeleted:true}]);
@@ -81,7 +95,8 @@ try {
   const snapshot=wait(right,f=>f.status===200);
   send(right,[shape]);
   assert.equal((await snapshot).body.scene.elements.find(e=>e.id==="box").isDeleted,true);
-  console.log("PASS cross-server WebSocket invalidation and stale retry");
+  assert.equal(unrelatedChanges,0);
+  console.log("PASS room isolation, cross-server WebSocket invalidation and stale retry");
   const revoked=once(left,"close",{signal:AbortSignal.timeout(8000)});
   const logout=await fetch(b+"/api/auth",{method:"POST",headers:{"Content-Type":"application/json",Cookie:cookie},
     body:JSON.stringify({action:"logout"})});

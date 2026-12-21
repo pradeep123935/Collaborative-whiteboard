@@ -106,13 +106,22 @@ export async function synchronize(room:string, user:User, raw:string) {
   const now=Date.now();
   let members;
   if (live) {
-    const roster = await presence(room,member);
+    // A transient Redis outage must not turn an already committed edit into a failed save.
+    let roster;
+    try {
+      roster = await presence(room,member);
+      if (changed || roster.changed) await (await redis()).publish(channel,room);
+    } catch {
+      return Response.json({
+        live, revision:scene.revision, members:[], presenceUnavailable:true,
+        scene:revision===scene.revision && !updates.length && !uploads.length ? null : scene,
+      },{headers:{"Cache-Control":"no-store"}});
+    }
     const group = new Map<string,Member>();
     for (const m of roster.members) {
       group.set(m.id,{...m,seen:now,hue:memberColor(m.id,m.initials,group)});
     }
     members = [...group.values()];
-    if (changed || roster.changed) await (await redis()).publish(channel,room);
   } else {
     for (const [key,group] of participants) {
       for (const [id,m] of group) if(now-m.seen>15000) group.delete(id);
