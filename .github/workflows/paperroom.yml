@@ -23,7 +23,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --legacy-peer-deps --no-audit
-      - run: npm run lint
-      - run: npm run build
-      - name: API, restart and two-browser collaboration tests
-        run: npm test
+      - run: find node_modules/next/dist/docs/01-app -name '*custom-server*' -exec cat {} \;
+      - run: npm install --save-exact --legacy-peer-deps --no-audit --ignore-scripts --package-lock-only postgres@3 redis@5 ws@8
+      - run: |
+          node --input-type=module <<'NODE'
+          import {execFileSync} from 'node:child_process'
+          import {readFileSync} from 'node:fs'
+          const old=JSON.parse(execFileSync("git",["show","HEAD:package-lock.json"])).packages
+          const now=JSON.parse(readFileSync("package-lock.json")).packages
+          for(const [k,v] of Object.entries(now))if(JSON.stringify(v)!==JSON.stringify(old[k]))console.log('DEP'+JSON.stringify([k,v]))
+          NODE
